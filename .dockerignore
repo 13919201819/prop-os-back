@@ -16,3 +16,13 @@ ENV/
 .idea/
 .pytest_cache/
 *.log
+*.db
+*.sqlite
+*.sqlite3
+data/
+test_*.py
+check_schema.py
+verify_persistence_end_to_end.py
+emb_test.txt
+test_output.txt
+test_res.txt
