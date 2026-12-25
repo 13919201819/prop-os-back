@@ -2,7 +2,7 @@ import os
 import time
 import logging
 from typing import Any, Dict, Optional
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -10,17 +10,17 @@ from app.core.config import settings
 from app.core.rate_limit import extract_client_ip, rate_limiter, resolve_rate_limit_rule
 from app.api.v1.api import api_router
 
-# Resolve root /app.log path (workspace root: propOS/app.log)
-ROOT_LOG_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "app.log"))
+# Resolve log path safely across local monorepo (../app.log) and Docker (/app/app.log)
+_default_local_log = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "app.log"))
+_docker_fallback_log = os.path.abspath(os.path.join(os.path.dirname(__file__), "app.log"))
+ROOT_LOG_PATH = os.getenv("LOG_FILE_PATH") or (
+    _docker_fallback_log if os.path.abspath(os.path.dirname(__file__)) == "/app" else _default_local_log
+)
 
 LOG_FORMAT = "[%(asctime)s] [%(levelname)s] [%(name)s]: %(message)s"
 LOG_DATEFMT = "%Y-%m-%d %H:%M:%S"
 
 formatter = logging.Formatter(LOG_FORMAT, datefmt=LOG_DATEFMT)
-
-file_handler = logging.FileHandler(ROOT_LOG_PATH, mode="a", encoding="utf-8")
-file_handler.setLevel(logging.INFO)
-file_handler.setFormatter(formatter)
 
 stream_handler = logging.StreamHandler()
 stream_handler.setLevel(logging.INFO)
@@ -30,12 +30,20 @@ root_logger = logging.getLogger()
 root_logger.setLevel(logging.INFO)
 root_logger.handlers.clear()
 root_logger.addHandler(stream_handler)
-root_logger.addHandler(file_handler)
+
+file_handler = None
+try:
+    file_handler = logging.FileHandler(ROOT_LOG_PATH, mode="a", encoding="utf-8")
+    file_handler.setLevel(logging.INFO)
+    file_handler.setFormatter(formatter)
+    root_logger.addHandler(file_handler)
+except OSError:
+    file_handler = None
 
 # Attach file handler to uvicorn loggers as well so every server log lands in /app.log
 for uv_name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
     uv_logger = logging.getLogger(uv_name)
-    if not any(isinstance(h, logging.FileHandler) and getattr(h, "baseFilename", None) == file_handler.baseFilename for h in uv_logger.handlers):
+    if file_handler and not any(isinstance(h, logging.FileHandler) and getattr(h, "baseFilename", None) == file_handler.baseFilename for h in uv_logger.handlers):
         uv_logger.addHandler(file_handler)
 
 logger = logging.getLogger("propos.backend")
@@ -155,6 +163,11 @@ async def health_check():
         "version": settings.VERSION,
         "api_v1": f"{settings.API_V1_STR}"
     }
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return Response(status_code=204)
 
 
 if __name__ == "__main__":
