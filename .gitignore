@@ -3,6 +3,16 @@
 .env.local
 .env.*.local
 
+# Local DBs, Logs & Temp Data
+*.db
+*.sqlite
+*.sqlite3
+*.log
+data/
+emb_test.txt
+test_output.txt
+test_res.txt
+
 # Python Caches & Bytecode
 __pycache__/
 *.py[cod]

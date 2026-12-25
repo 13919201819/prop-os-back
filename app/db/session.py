@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import AsyncGenerator, Optional
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from app.core.config import settings
@@ -15,11 +16,28 @@ if "@" in masked_url and "://" in masked_url:
 
 logger.info(f"Initializing Async Database Engine with target: {masked_url}")
 
-try:
-    connect_args = {}
-    if "postgresql" in settings.DATABASE_URL:
-        connect_args = {"connect_timeout": 3}
+# Circuit breaker so unreachable direct Postgres does not stall every request for 1.5s
+_DB_UNAVAILABLE_UNTIL: float = 0.0
+_DB_COOLDOWN_SECONDS: float = 30.0
 
+
+def mark_db_unavailable(reason: str = "") -> None:
+    """Temporarily skip direct Postgres attempts when connection times out or is refused."""
+    global _DB_UNAVAILABLE_UNTIL
+    _DB_UNAVAILABLE_UNTIL = time.time() + _DB_COOLDOWN_SECONDS
+    if reason:
+        logger.warning(f"Direct DB circuit breaker opened for {_DB_COOLDOWN_SECONDS}s: {reason}")
+
+
+def is_db_available() -> bool:
+    return engine is not None and time.time() >= _DB_UNAVAILABLE_UNTIL
+
+
+try:
+    connect_args = {
+        "timeout": 1.5,
+        "command_timeout": 1.5
+    }
     engine = create_async_engine(
         settings.DATABASE_URL,
         echo=False,
@@ -29,10 +47,10 @@ try:
         max_overflow=10,
         connect_args=connect_args
     )
-    logger.info("Database Engine initialized successfully.")
+    logger.info("Database Engine initialized with 1.5s connection timeout protection.")
 except Exception as e:
     logger.error(f"Failed to create Database Engine: {str(e)}", exc_info=True)
-    raise e
+    engine = None
 
 
 AsyncSessionLocal = async_sessionmaker(
@@ -41,25 +59,16 @@ AsyncSessionLocal = async_sessionmaker(
     expire_on_commit=False,
     autocommit=False,
     autoflush=False
-)
+) if engine else None
+
 
 async def get_db() -> AsyncGenerator[Optional[AsyncSession], None]:
-    session = None
+    if not AsyncSessionLocal or not is_db_available():
+        yield None
+        return
+
+    session = AsyncSessionLocal()
     try:
-        session = AsyncSessionLocal()
         yield session
-    except Exception:
-        if session:
-            try:
-                await session.rollback()
-            except Exception:
-                pass
-        raise
     finally:
-        if session:
-            try:
-                await session.close()
-            except Exception:
-                pass
-
-
+        await session.close()

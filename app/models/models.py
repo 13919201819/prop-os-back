@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import Optional, List
-from sqlalchemy import String, Integer, Numeric, Boolean, Text, DateTime, Date, ForeignKey, JSON, CheckConstraint, UniqueConstraint
+from sqlalchemy import String, Integer, Numeric, Boolean, Text, DateTime, Date, ForeignKey, JSON, CheckConstraint, UniqueConstraint, Index, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from app.db.base import Base
@@ -25,13 +25,21 @@ class Tenant(Base):
     users: Mapped[List["User"]] = relationship("User", back_populates="tenant", cascade="all, delete-orphan")
     projects: Mapped[List["Project"]] = relationship("Project", back_populates="tenant", cascade="all, delete-orphan")
     leads: Mapped[List["Lead"]] = relationship("Lead", back_populates="tenant", cascade="all, delete-orphan")
+    documents: Mapped[List["Document"]] = relationship("Document", back_populates="tenant", cascade="all, delete-orphan")
 
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        Index("idx_users_email", "email"),
+        Index("idx_users_email_password", "email", "password_hash"),
+        Index("idx_users_email_lower", text("lower(email)")),
+        Index("idx_users_tenant_role_active", "tenant_id", "role", "is_active"),
+        Index("idx_users_email_otp", "email", "otp_code"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -49,9 +57,14 @@ class User(Base):
 
 class Project(Base):
     __tablename__ = "projects"
+    __table_args__ = (
+        Index("idx_projects_tenant_created", "tenant_id", "created_at"),
+        Index("idx_projects_tenant_status", "tenant_id", "status"),
+        Index("idx_projects_city_status", "city", "status"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     tagline: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -77,10 +90,15 @@ class Project(Base):
 
 class Flat(Base):
     __tablename__ = "flats"
+    __table_args__ = (
+        Index("idx_flats_tenant_proj_status", "tenant_id", "project_id", "status"),
+        Index("idx_flats_project_config", "project_id", "config"),
+        Index("idx_flats_config_price", "config", "price_lakhs"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
     unit_number: Mapped[str] = mapped_column(String(50), nullable=False)
     tower: Mapped[str] = mapped_column(String(50), nullable=False)
     floor: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -102,11 +120,18 @@ class Flat(Base):
 
 class Lead(Base):
     __tablename__ = "leads"
+    __table_args__ = (
+        Index("idx_leads_tenant_created_desc", "tenant_id", "created_at"),
+        Index("idx_leads_tenant_status", "tenant_id", "status"),
+        Index("idx_leads_tenant_score", "tenant_id", "lead_score"),
+        Index("idx_leads_email_phone", "email", "phone"),
+        Index("idx_leads_assigned_exec", "tenant_id", "assigned_sales_exec_id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
-    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
-    assigned_sales_exec_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)
+    assigned_sales_exec_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     phone: Mapped[str] = mapped_column(String(50), nullable=False)
     email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -130,12 +155,17 @@ class Lead(Base):
 
 class SiteVisitBooking(Base):
     __tablename__ = "site_visit_bookings"
+    __table_args__ = (
+        Index("idx_site_visits_tenant_created", "tenant_id", "created_at"),
+        Index("idx_site_visits_tenant_date", "tenant_id", "visit_date"),
+        Index("idx_site_visits_exec_date", "assigned_sales_exec_id", "visit_date"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
-    lead_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("leads.id", ondelete="CASCADE"), nullable=False)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
-    assigned_sales_exec_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    lead_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    assigned_sales_exec_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     buyer_name: Mapped[str] = mapped_column(String(255), nullable=False)
     buyer_phone: Mapped[str] = mapped_column(String(50), nullable=False)
     buyer_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -148,11 +178,30 @@ class SiteVisitBooking(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
 
 
-class PaymentTransaction(Base):
-    __tablename__ = "payment_transactions"
+class TenantSalesExecutive(Base):
+    __tablename__ = "tenant_sales_executives"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[Optional[str]] = mapped_column(String(100), default="Sales Executive")
+    avatar_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    deals_closed: Mapped[int] = mapped_column(Integer, default=0)
+    sales_revenue_cr: Mapped[float] = mapped_column(Numeric(12, 2), default=0.0)
+    conversion_rate: Mapped[Optional[str]] = mapped_column(String(50), default="0%")
+    avg_response_time: Mapped[Optional[str]] = mapped_column(String(50), default="2 mins")
+    badge: Mapped[Optional[str]] = mapped_column(String(100), default="Active Executive")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+class PaymentTransaction(Base):
+    __tablename__ = "payment_transactions"
+    __table_args__ = (
+        Index("idx_payment_transactions_tenant_created", "tenant_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
     invoice_no: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     plan_id: Mapped[str] = mapped_column(String(50), nullable=False) # 'starter', 'growth', 'enterprise'
     plan_name: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -170,3 +219,110 @@ class PaymentTransaction(Base):
     vat_no: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     gateway_transaction_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+class Document(Base):
+    __tablename__ = "project_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    category: Mapped[str] = mapped_column(String(100), default="Brochure")
+    file_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    file_size_str: Mapped[str] = mapped_column(String(50), default="3.8 MB")
+    vector_chunks_count: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(50), default="Indexed")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="documents")
+    chunks: Mapped[List["DocumentChunk"]] = relationship("DocumentChunk", back_populates="document", cascade="all, delete-orphan")
+
+
+class DocumentChunk(Base):
+    __tablename__ = "document_vector_chunks"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("project_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_text: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+    document: Mapped["Document"] = relationship("Document", back_populates="chunks")
+
+
+class WidgetConfig(Base):
+    __tablename__ = "widget_configs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    theme_color: Mapped[str] = mapped_column(String(50), default="brand")
+    position: Mapped[str] = mapped_column(String(50), default="bottom-right")
+    agent_name: Mapped[str] = mapped_column(String(255), default="PropSales AI")
+    greeting_text: Mapped[str] = mapped_column(Text, default="Hello! Looking for your dream property?")
+    primary_hex: Mapped[str] = mapped_column(String(20), default="#2563EB")
+    enabled_features: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class WhatsAppConfig(Base):
+    __tablename__ = "whatsapp_configs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    phone_number: Mapped[str] = mapped_column(String(50), default="+91 98765 00000")
+    business_display_name: Mapped[str] = mapped_column(String(255), default="Prestige Grand Pinnacle Sales Concierge")
+    welcome_message: Mapped[str] = mapped_column(Text, default="Welcome to Prestige Grand Pinnacle! 🏢 How can our WhatsApp Sales Concierge assist you today?")
+    widget_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    widget_position: Mapped[str] = mapped_column(String(50), default="bottom-right")
+    auto_reply_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    meta_phone_number_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    meta_waba_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    meta_access_token: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    webhook_verify_token: Mapped[str] = mapped_column(String(255), default="propsales_wa_verify_2026")
+    prebuilt_messages: Mapped[dict] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        Index("idx_notifications_tenant_read_created", "tenant_id", "read", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    type: Mapped[str] = mapped_column(String(50), default="system_auth", nullable=False)
+    read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    target_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    link_path: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    metadata_json: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class StoredImage(Base):
+    __tablename__ = "stored_images"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=True, index=True)
+    category: Mapped[str] = mapped_column(String(50), default="general") # 'logo', 'sales_exec', 'project', 'flat_floorplan', 'general'
+    entity_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(100), default="image/png")
+    file_size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    image_data: Mapped[str] = mapped_column(Text, nullable=False) # Base64 Data URI or raw bytes string
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+
+
+
