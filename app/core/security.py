@@ -44,8 +44,13 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         expected_key = hashed_password.split("pbkdf2:")[1]
         key = hashlib.pbkdf2_hmac('sha256', plain_password.encode('utf-8'), SALT, 100000)
         return hmac.compare_digest(key.hex(), expected_key)
+    # Check SHA-256 fallback format (sha256:<hex>)
+    if hashed_password.startswith("sha256:"):
+        expected_hex = hashed_password.split("sha256:", 1)[1]
+        actual_hex = hashlib.sha256(plain_password.encode('utf-8')).hexdigest()
+        return hmac.compare_digest(actual_hex, expected_hex)
     # Plain check if legacy
-    return plain_password == hashed_password
+    return hmac.compare_digest(plain_password, hashed_password)
 
 
 
