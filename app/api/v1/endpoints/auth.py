@@ -772,16 +772,29 @@ class TrialActivateSchema(BaseModel):
     email: Optional[EmailStr] = None
     plan_id: str = "growth"
     plan_name: str = "Growth Plan"
-    amount: float = 49999.0
+    amount: float = 29999.0
     currency: str = "INR"
     payment_method: str = "online"
 
 
 @router.post("/trial-activate")
-async def activate_subscription_after_trial(payload: TrialActivateSchema, db: Optional[AsyncSession] = Depends(get_db)):
-    """Activate a paid subscription and restore access even if the trial/grace period ended."""
-    target_tid = payload.tenant_id
-    if not target_tid and payload.email:
+async def activate_subscription_after_trial(
+    payload: TrialActivateSchema,
+    current_user: User = Depends(get_current_user),
+    db: Optional[AsyncSession] = Depends(get_db),
+):
+    """Super-admin / dev-only activation; live subscriptions must verify through /payments/verify."""
+    role = (getattr(current_user, "role", None) or "").lower()
+    if role != "super_admin" and (
+        settings.PAYMENT_MODE.strip().lower() == "live"
+        or bool((settings.RAZORPAY_KEY_ID or "").strip() and (settings.RAZORPAY_KEY_SECRET or "").strip())
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Subscriptions must be activated via verified Razorpay payment (/payments/create-order & /payments/verify).",
+        )
+    target_tid = payload.tenant_id if role == "super_admin" else getattr(current_user, "tenant_id", None)
+    if not target_tid and payload.email and role == "super_admin":
         u = await get_user_record(str(payload.email), db, bypass_cache=True)
         if u:
             target_tid = u["tenant_id"]

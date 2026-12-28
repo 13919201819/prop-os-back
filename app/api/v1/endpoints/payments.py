@@ -33,11 +33,11 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "region": "india",
         "currency": "INR",
         "symbol": "₹",
-        "fx_from_usd": 83.5,
         "tax_label": "GST (18%)",
         "tax_rate": 0.18,
         "methods": ["razorpay", "upi", "card", "netbanking"],
         "default_method": "razorpay",
+        "monthly_prices": {"starter": 14999, "growth": 29999, "enterprise": 59999},
     },
     "US": {
         "country_code": "US",
@@ -45,11 +45,11 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "region": "international",
         "currency": "USD",
         "symbol": "$",
-        "fx_from_usd": 1.0,
         "tax_label": "US Sales Tax (5%)",
         "tax_rate": 0.05,
         "methods": ["razorpay", "card", "paypal", "applepay"],
         "default_method": "razorpay",
+        "monthly_prices": {"starter": 199, "growth": 399, "enterprise": 799},
     },
     "AE": {
         "country_code": "AE",
@@ -57,11 +57,11 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "region": "international",
         "currency": "AED",
         "symbol": "AED ",
-        "fx_from_usd": 3.67,
         "tax_label": "UAE VAT (5%)",
         "tax_rate": 0.05,
         "methods": ["razorpay", "card", "applepay"],
         "default_method": "razorpay",
+        "monthly_prices": {"starter": 749, "growth": 1499, "enterprise": 2999},
     },
     "GB": {
         "country_code": "GB",
@@ -69,11 +69,11 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "region": "international",
         "currency": "GBP",
         "symbol": "£",
-        "fx_from_usd": 0.79,
         "tax_label": "UK VAT (20%)",
         "tax_rate": 0.20,
         "methods": ["razorpay", "card", "paypal", "applepay"],
         "default_method": "razorpay",
+        "monthly_prices": {"starter": 159, "growth": 319, "enterprise": 639},
     },
     "SG": {
         "country_code": "SG",
@@ -81,11 +81,11 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "region": "international",
         "currency": "SGD",
         "symbol": "S$",
-        "fx_from_usd": 1.34,
         "tax_label": "Singapore GST (9%)",
         "tax_rate": 0.09,
         "methods": ["razorpay", "card", "applepay"],
         "default_method": "razorpay",
+        "monthly_prices": {"starter": 269, "growth": 539, "enterprise": 1079},
     },
     "EU": {
         "country_code": "EU",
@@ -93,11 +93,11 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "region": "international",
         "currency": "EUR",
         "symbol": "€",
-        "fx_from_usd": 0.92,
         "tax_label": "VAT (15%)",
         "tax_rate": 0.15,
         "methods": ["razorpay", "card", "paypal"],
         "default_method": "razorpay",
+        "monthly_prices": {"starter": 179, "growth": 369, "enterprise": 739},
     },
 }
 
@@ -107,22 +107,22 @@ PLAN_PRICING_MATRIX: Dict[str, Dict[str, Any]] = {
         "plan_id": "starter",
         "plan_name": "Starter Plan",
         "plan_cap": "Starter",
-        "inr_monthly": 24999,
-        "usd_monthly": 299,
+        "inr_monthly": 14999,
+        "usd_monthly": 199,
     },
     "growth": {
         "plan_id": "growth",
         "plan_name": "Growth Plan",
         "plan_cap": "Growth",
-        "inr_monthly": 49999,
-        "usd_monthly": 599,
+        "inr_monthly": 29999,
+        "usd_monthly": 399,
     },
     "enterprise": {
         "plan_id": "enterprise",
-        "plan_name": "Enterprise Plan",
+        "plan_name": "Enterprise Builder",
         "plan_cap": "Enterprise",
-        "inr_monthly": 124999,
-        "usd_monthly": 1499,
+        "inr_monthly": 59999,
+        "usd_monthly": 799,
     },
 }
 
@@ -197,11 +197,7 @@ def _calculate_server_pricing(
     profile = _resolve_country(country_code)
     cycle = "annually" if (billing_cycle or "").strip().lower() in ("annual", "annually", "yearly") else "monthly"
 
-    if profile["currency"] == "INR":
-        monthly_local = int(plan["inr_monthly"])
-    else:
-        monthly_local = int(round(plan["usd_monthly"] * float(profile["fx_from_usd"])))
-
+    monthly_local = int(profile["monthly_prices"][plan["plan_id"]])
     base_amount = int(round(monthly_local * 12 * 0.8)) if cycle == "annually" else monthly_local
     tax_amount = int(round(base_amount * float(profile["tax_rate"])))
     total_amount = base_amount + tax_amount
@@ -308,6 +304,7 @@ async def get_payment_config(country_code: str = Query("IN")):
             k: {
                 "plan_id": v["plan_id"],
                 "plan_name": v["plan_name"],
+                "monthly_price": profile["monthly_prices"][k],
                 "inr_monthly": v["inr_monthly"],
                 "usd_monthly": v["usd_monthly"],
             }
