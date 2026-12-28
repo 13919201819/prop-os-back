@@ -72,6 +72,12 @@ def resolve_rate_limit_rule(method: str, path: str, api_prefix: str = "/api/v1")
     if normalized_path == f"{api_prefix}/logs":
         return RateLimitRule(bucket="client_logs", limit=300, window_seconds=60)
 
+    if normalized_path == f"{api_prefix}/payments/webhook":
+        return None
+
+    if normalized_path.startswith(f"{api_prefix}/payments"):
+        return RateLimitRule(bucket="payments_checkout", limit=20, window_seconds=60)
+
     if upper_method in {"POST", "PUT", "PATCH", "DELETE"}:
         return RateLimitRule(bucket="api_write", limit=60, window_seconds=60)
 
