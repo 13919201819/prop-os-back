@@ -37,7 +37,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.18,
         "methods": ["razorpay", "upi", "card", "netbanking"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 14999, "growth": 29999, "enterprise": 59999},
+        "monthly_prices": {"starter": 3499, "growth": 5499, "enterprise": 7999},
     },
     "US": {
         "country_code": "US",
@@ -49,7 +49,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.05,
         "methods": ["razorpay", "card", "paypal", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 199, "growth": 399, "enterprise": 799},
+        "monthly_prices": {"starter": 49, "growth": 79, "enterprise": 119},
     },
     "AE": {
         "country_code": "AE",
@@ -61,7 +61,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.05,
         "methods": ["razorpay", "card", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 749, "growth": 1499, "enterprise": 2999},
+        "monthly_prices": {"starter": 179, "growth": 289, "enterprise": 439},
     },
     "GB": {
         "country_code": "GB",
@@ -73,7 +73,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.20,
         "methods": ["razorpay", "card", "paypal", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 159, "growth": 319, "enterprise": 639},
+        "monthly_prices": {"starter": 39, "growth": 62, "enterprise": 95},
     },
     "SG": {
         "country_code": "SG",
@@ -85,11 +85,11 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.09,
         "methods": ["razorpay", "card", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 269, "growth": 539, "enterprise": 1079},
+        "monthly_prices": {"starter": 65, "growth": 105, "enterprise": 159},
     },
     "EU": {
         "country_code": "EU",
-        "country_name": "Europe / Other International",
+        "country_name": "Europe (EUR)",
         "region": "international",
         "currency": "EUR",
         "symbol": "€",
@@ -97,7 +97,43 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.15,
         "methods": ["razorpay", "card", "paypal"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 179, "growth": 369, "enterprise": 739},
+        "monthly_prices": {"starter": 45, "growth": 73, "enterprise": 109},
+    },
+    "CN": {
+        "country_code": "CN",
+        "country_name": "China",
+        "region": "international",
+        "currency": "CNY",
+        "symbol": "¥",
+        "tax_label": "VAT (6%)",
+        "tax_rate": 0.06,
+        "methods": ["razorpay", "card", "applepay"],
+        "default_method": "razorpay",
+        "monthly_prices": {"starter": 355, "growth": 575, "enterprise": 865},
+    },
+    "JP": {
+        "country_code": "JP",
+        "country_name": "Japan",
+        "region": "international",
+        "currency": "JPY",
+        "symbol": "¥",
+        "tax_label": "Consumption Tax (10%)",
+        "tax_rate": 0.10,
+        "methods": ["razorpay", "card", "applepay"],
+        "default_method": "razorpay",
+        "monthly_prices": {"starter": 7450, "growth": 11990, "enterprise": 18100},
+    },
+    "RU": {
+        "country_code": "RU",
+        "country_name": "Russia",
+        "region": "international",
+        "currency": "RUB",
+        "symbol": "₽",
+        "tax_label": "VAT (20%)",
+        "tax_rate": 0.20,
+        "methods": ["razorpay", "card"],
+        "default_method": "razorpay",
+        "monthly_prices": {"starter": 4650, "growth": 7490, "enterprise": 11290},
     },
 }
 
@@ -107,22 +143,22 @@ PLAN_PRICING_MATRIX: Dict[str, Dict[str, Any]] = {
         "plan_id": "starter",
         "plan_name": "Starter Plan",
         "plan_cap": "Starter",
-        "inr_monthly": 14999,
-        "usd_monthly": 199,
+        "inr_monthly": 3499,
+        "usd_monthly": 49,
     },
     "growth": {
         "plan_id": "growth",
         "plan_name": "Growth Plan",
         "plan_cap": "Growth",
-        "inr_monthly": 29999,
-        "usd_monthly": 399,
+        "inr_monthly": 5499,
+        "usd_monthly": 79,
     },
     "enterprise": {
         "plan_id": "enterprise",
         "plan_name": "Enterprise Builder",
         "plan_cap": "Enterprise",
-        "inr_monthly": 59999,
-        "usd_monthly": 799,
+        "inr_monthly": 7999,
+        "usd_monthly": 119,
     },
 }
 
@@ -201,7 +237,9 @@ def _calculate_server_pricing(
     base_amount = int(round(monthly_local * 12 * 0.8)) if cycle == "annually" else monthly_local
     tax_amount = int(round(base_amount * float(profile["tax_rate"])))
     total_amount = base_amount + tax_amount
-    amount_minor = max(100, int(total_amount * 100))
+    # JPY is a zero-decimal currency in Razorpay; all other supported currencies use x100 subunits
+    minor_multiplier = 1 if profile["currency"] == "JPY" else 100
+    amount_minor = max(minor_multiplier, int(total_amount * minor_multiplier))
 
     return {
         "plan": plan,
@@ -528,8 +566,9 @@ async def verify_and_activate_payment(
             logger.error("[PAYMENTS] Failed to fetch Razorpay payment=%s: %s", req.razorpay_payment_id, exc)
             raise HTTPException(status_code=502, detail="Could not verify payment status with Razorpay.")
 
-        expected_amount_minor = max(100, int(round(float(existing_tx.get("amount") or 0) * 100)))
         expected_currency = str(existing_tx.get("currency") or "INR").upper()
+        minor_multiplier = 1 if expected_currency == "JPY" else 100
+        expected_amount_minor = max(minor_multiplier, int(round(float(existing_tx.get("amount") or 0) * minor_multiplier)))
 
         if str(rzp_payment.get("order_id") or "") != req.razorpay_order_id.strip():
             logger.warning(
