@@ -37,7 +37,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.18,
         "methods": ["razorpay", "upi", "card", "netbanking"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 3499, "growth": 5499, "enterprise": 7999},
+        "monthly_prices": {"starter": 3499, "growth": 5999, "enterprise": 8449},
     },
     "US": {
         "country_code": "US",
@@ -49,7 +49,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.05,
         "methods": ["razorpay", "card", "paypal", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 49, "growth": 79, "enterprise": 119},
+        "monthly_prices": {"starter": 79, "growth": 149, "enterprise": 249},
     },
     "AE": {
         "country_code": "AE",
@@ -61,7 +61,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.05,
         "methods": ["razorpay", "card", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 179, "growth": 289, "enterprise": 439},
+        "monthly_prices": {"starter": 289, "growth": 549, "enterprise": 915},
     },
     "GB": {
         "country_code": "GB",
@@ -73,7 +73,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.20,
         "methods": ["razorpay", "card", "paypal", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 39, "growth": 62, "enterprise": 95},
+        "monthly_prices": {"starter": 62, "growth": 119, "enterprise": 195},
     },
     "SG": {
         "country_code": "SG",
@@ -85,7 +85,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.09,
         "methods": ["razorpay", "card", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 65, "growth": 105, "enterprise": 159},
+        "monthly_prices": {"starter": 105, "growth": 199, "enterprise": 335},
     },
     "EU": {
         "country_code": "EU",
@@ -97,7 +97,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.15,
         "methods": ["razorpay", "card", "paypal"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 45, "growth": 73, "enterprise": 109},
+        "monthly_prices": {"starter": 73, "growth": 139, "enterprise": 229},
     },
     "CN": {
         "country_code": "CN",
@@ -109,7 +109,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.06,
         "methods": ["razorpay", "card", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 355, "growth": 575, "enterprise": 865},
+        "monthly_prices": {"starter": 575, "growth": 1080, "enterprise": 1800},
     },
     "JP": {
         "country_code": "JP",
@@ -121,7 +121,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.10,
         "methods": ["razorpay", "card", "applepay"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 7450, "growth": 11990, "enterprise": 18100},
+        "monthly_prices": {"starter": 11990, "growth": 22600, "enterprise": 37800},
     },
     "RU": {
         "country_code": "RU",
@@ -133,7 +133,7 @@ COUNTRY_PAYMENT_MATRIX: Dict[str, Dict[str, Any]] = {
         "tax_rate": 0.20,
         "methods": ["razorpay", "card"],
         "default_method": "razorpay",
-        "monthly_prices": {"starter": 4650, "growth": 7490, "enterprise": 11290},
+        "monthly_prices": {"starter": 7490, "growth": 14150, "enterprise": 23650},
     },
 }
 
@@ -144,21 +144,21 @@ PLAN_PRICING_MATRIX: Dict[str, Dict[str, Any]] = {
         "plan_name": "Starter Plan",
         "plan_cap": "Starter",
         "inr_monthly": 3499,
-        "usd_monthly": 49,
+        "usd_monthly": 79,
     },
     "growth": {
         "plan_id": "growth",
         "plan_name": "Growth Plan",
         "plan_cap": "Growth",
-        "inr_monthly": 5499,
-        "usd_monthly": 79,
+        "inr_monthly": 5999,
+        "usd_monthly": 149,
     },
     "enterprise": {
         "plan_id": "enterprise",
         "plan_name": "Enterprise Builder",
         "plan_cap": "Enterprise",
-        "inr_monthly": 7999,
-        "usd_monthly": 119,
+        "inr_monthly": 8449,
+        "usd_monthly": 249,
     },
 }
 

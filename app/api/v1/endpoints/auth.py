@@ -772,7 +772,7 @@ class TrialActivateSchema(BaseModel):
     email: Optional[EmailStr] = None
     plan_id: str = "growth"
     plan_name: str = "Growth Plan"
-    amount: float = 5499.0
+    amount: float = 5999.0
     currency: str = "INR"
     payment_method: str = "online"
 
